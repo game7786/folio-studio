@@ -478,3 +478,64 @@ nav button:last-child {
     padding-bottom: 50px;
   }
 }
+#quick {
+  margin: 0 0 14px;
+}
+#bench {
+  background: #fff1ed;
+  color: var(--r);
+}
+#proof {
+  display: flex;
+  overflow: auto;
+  gap: 8px;
+  margin-top: 12px;
+}
+#proof canvas {
+  height: 154px;
+}
+#mask canvas,
+#scanImg {
+  max-height: 230px;
+  max-width: 100%;
+  margin: 10px auto;
+}
+#mask {
+  background: repeating-conic-gradient(#eee 0 25%, white 0 50%) 0/18px 18px;
+  text-align: center;
+}
+#library .libPick {
+  flex: 3;
+  white-space: normal;
+}
+.libPick img,
+.libPick canvas {
+  max-width: 55%;
+  max-height: 88px;
+  object-fit: contain;
+}
+dialog input,
+dialog select,
+dialog textarea {
+  margin-bottom: 6px;
+}
+@media (max-width: 960px) {
+  #bench {
+    display: none;
+  }
+}
+#sets canvas {
+  width: 31%;
+  border-radius: 5px;
+}
+#sets {
+  max-height: 50vh;
+  overflow: auto;
+}
+dialog [hidden] {
+  display: none;
+}
+#clean {
+  font-size: 12px;
+  color: var(--r);
+}

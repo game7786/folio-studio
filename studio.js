@@ -299,6 +299,7 @@ function referenceDialog() {
   function preview() {
     if (!draft) return;
     draft.style = +$("layout").value;
+    draft.plain = null;
     draft.img = $("source").selectedIndex ? src : cur().img;
     draw($("draft"), draft, s.pos + 1);
     $("draft").hidden = false;
@@ -446,7 +447,13 @@ function imageDialog() {
               let next = copy(cur());
               s.pages.splice(++s.pos, 0, next);
             }
-            Object.assign(cur(), { img: src, scale: 100, px: 0, py: 0 });
+            Object.assign(cur(), {
+              img: src,
+              plain: null,
+              scale: 100,
+              px: 0,
+              py: 0,
+            });
           });
         dlg.close();
       };

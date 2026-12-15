@@ -169,6 +169,14 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
   }
   if (t === 5) rect(0, 0, w, h, "#10192066");
   a.restore();
+  if (p.plain) {
+    issues.length = 0;
+    rect(0, 0, w, h, p.plain);
+    if (!p.title && !p.sub) {
+      p.extra.forEach((q, i) => drawLayer(a, p, q, i, h, boxes, issues));
+      return [...new Set(issues)];
+    }
+  }
   function txt(
     str,
     x,
@@ -447,6 +455,13 @@ function props() {
     $("color").value = [0, 2, 3, 5].includes(p.style) ? "#ffffff" : "#22231f";
   for (let k of ["size", "scale", "shade"])
     bind(k, k === "size" ? q || p : p, k, true);
+  if (p.plain) {
+    $("reset").insertAdjacentHTML(
+      "beforebegin",
+      '<label>纯色背景</label><input id="plain" type="color">',
+    );
+    bind("plain", p, "plain");
+  }
   $("reset").onclick = () =>
     change(() => Object.assign(p, { x: 0, y: 0, px: 0, py: 0, scale: 100 }));
   $("newtext").onclick = () => {
@@ -501,11 +516,14 @@ function tools() {
         tools();
       }),
   );
-  if (tab === 5) {
+  if (tab === 6) {
+    workbench(el);
+  } else if (tab === 5) {
     studio(el);
   } else if (tab === 0) {
     el.innerHTML =
-      '<button id="launch" class="wide on">✦　AI 生图 · 智能复刻</button><h3>精选模板</h3><p>点击套用版式，保留当前文案</p><div class="grid"></div><button class="wide" id="all">将当前版式应用到全部</button>';
+      '<button id="launch" class="wide on">✦　AI 生图 · 智能复刻</button><button id="quick" class="wide">整套图文 · 抠图 · OCR</button><h3>精选模板</h3><p>点击套用版式，保留当前文案</p><div class="grid"></div><button class="wide" id="all">将当前版式应用到全部</button>';
+    $("quick").onclick = openBench;
     $("launch").onclick = () => {
       tab = 5;
       tools();
@@ -542,7 +560,14 @@ function tools() {
       );
       box.firstChild.onclick = () =>
         change(() =>
-          Object.assign(cur(), { style: i, color: "", x: 0, y: 0, size: 100 }),
+          Object.assign(cur(), {
+            style: i,
+            plain: null,
+            color: "",
+            x: 0,
+            y: 0,
+            size: 100,
+          }),
         );
     });
     $("all").onclick = () =>
@@ -572,7 +597,8 @@ function tools() {
       let b = document.createElement("button");
       b.className = "tile";
       b.innerHTML = '<img src="' + src + '">';
-      b.onclick = () => change(() => (cur().img = i));
+      b.onclick = () =>
+        change(() => Object.assign(cur(), { img: i, plain: null }));
       el.lastChild.append(b);
     });
     $("upload").onclick = () => $("file").click();
@@ -587,7 +613,7 @@ function tools() {
         c.getContext("2d").drawImage(im, 0, 0, c.width, c.height);
         let src = c.toDataURL("image/jpeg", 0.92);
         await load(src).decode();
-        change(() => (cur().img = src));
+        change(() => Object.assign(cur(), { img: src, plain: null }));
       } catch {
         toast("无法读取图片");
       }
@@ -970,7 +996,7 @@ function download(blob, name) {
 $("export").onclick = () => {
   modal(
     "导出作品",
-    '<select id="scope"><option>当前页 PNG</option><option>全部页面 ZIP</option><option>全部页面 × 四种尺寸 ZIP</option></select><p id="check"></p>',
+    '<select id="scope"><option>当前页 PNG</option><option>全部页面 ZIP</option><option>全部页面 × 四种尺寸 ZIP</option><option>全部页面 · PDF 画册</option><option>当前页 · SVG 混合矢量</option><option>当前页 · PSD 分层</option></select><p id="check"></p>',
     "下载",
   );
   let scan = () => {
@@ -980,7 +1006,7 @@ $("export").onclick = () => {
       c = document.createElement("canvas");
     for (let r of m === 2 ? [0, 1, 2, 3] : [s.ratio])
       s.pages.forEach((p, i) => {
-        if (!m && i !== s.pos) return;
+        if ((!m || m > 3) && i !== s.pos) return;
         arr.push([p, i, r]);
         let w = draw(c, p, i, r, 160);
         if (w.length)
@@ -1000,6 +1026,8 @@ $("export").onclick = () => {
   $("scope").onchange = scan;
   scan();
   $("ok").onclick = async () => {
+    let format = $("scope").selectedIndex;
+    $("scope").disabled = true;
     let items = scan(),
       zip = new JSZip(),
       c = document.createElement("canvas"),
@@ -1008,6 +1036,11 @@ $("export").onclick = () => {
     $("close").disabled = true;
     dlg.oncancel = (e) => e.preventDefault();
     try {
+      if (format >= 3) {
+        await exportDesign(format);
+        dlg.close();
+        return;
+      }
       for (let [p, i, r] of items) {
         $("msg").textContent = "处理中 " + ++n + " / " + items.length;
         draw(c, p, i, r);
@@ -1024,6 +1057,7 @@ $("export").onclick = () => {
     } catch {
       $("msg").textContent = "导出失败，请减少页数后重试";
     } finally {
+      $("scope").disabled = false;
       $("close").disabled = $("ok").disabled = false;
       dlg.oncancel = null;
     }
