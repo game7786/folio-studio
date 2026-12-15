@@ -427,3 +427,54 @@ button img {
     white-space: nowrap;
   }
 }
+.stack {
+  gap: 3px;
+  margin: 5px 0;
+}
+.stack button {
+  padding: 7px 2px;
+  flex: 1;
+}
+.stack button:first-child {
+  flex: 2.4;
+}
+.compare {
+  margin: 15px 0;
+  justify-content: center;
+}
+.compare > * {
+  max-width: 46%;
+  max-height: 210px;
+  object-fit: contain;
+}
+#result {
+  max-height: 260px;
+  max-width: 100%;
+  margin: 8px auto;
+}
+#msg {
+  overflow-wrap: anywhere;
+}
+#tools .row + .row {
+  margin-top: 7px;
+}
+#tools .row button {
+  border-color: #e4e4e7;
+}
+#launch {
+  margin-top: 0;
+}
+#props [hidden] {
+  display: none;
+}
+nav button:last-child {
+  color: var(--r);
+}
+@media (max-width: 850px) {
+  nav button {
+    min-width: 44px;
+  }
+  #props {
+    padding-bottom: 50px;
+  }
+}

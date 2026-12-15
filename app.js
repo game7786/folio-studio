@@ -129,7 +129,13 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
     a.fillStyle = color;
     a.fillRect(x, y, b, l);
   };
-  rect(0, 0, w, h, t === 2 ? "#1b1c19" : t === 7 ? s.accent : "#faf6ec");
+  rect(
+    0,
+    0,
+    w,
+    h,
+    t === 2 ? "#1b1c19" : t === 7 ? p.accent || s.accent : "#faf6ec",
+  );
   let im = load(photos[p.img] || p.img),
     iw = w - 2 * m,
     ih = bottom - top,
@@ -185,7 +191,7 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
     by = compact ? 53 : t === 2 ? 121 : 82;
   if (t === 2 && compact) by = 85;
   if (compact && [1, 7, 4, 6].includes(t)) by = 32;
-  a.fillStyle = t === 7 ? "#fff" : s.accent;
+  a.fillStyle = t === 7 ? "#fff" : p.accent || s.accent;
   a.beginPath();
   a.arc(edge + 14, by, 14, 0, 7);
   a.fill();
@@ -243,11 +249,15 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
     return rows;
   }
   if (compact && [1, 7, 4, 6].includes(t)) fs *= 0.64;
-  let rows = lines(p.title, fs, p.font, "bold", max),
-    small = compact ? 20 : 36,
+  let leading = (p.leading ?? 116) / 100,
+    weight = String(p.weight ?? 700);
+  a.letterSpacing = (p.spacing ?? 0) + "px";
+  let rows = lines(p.title, fs, p.font, weight, max);
+  a.letterSpacing = "0px";
+  let small = compact ? 20 : 36,
     subs = lines(p.sub, small, "sans-serif", "400", max),
-    start = y - (rows.length - 1) * fs * 0.65,
-    end = start + (rows.length - 1) * fs * 1.16 + fs * 0.76 + small * 0.6;
+    start = y - ((rows.length - 1) * fs * leading) / 2,
+    end = start + (rows.length - 1) * fs * leading + fs * 0.76 + small * 0.6;
   if ([0, 2, 5].includes(t) && !compact) {
     let yy = start - fs * 0.85;
     rect(
@@ -255,12 +265,15 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
       yy,
       94,
       9,
-      s.accent,
+      p.accent || s.accent,
     );
   }
+  a.save();
+  typography(a, p);
   rows.forEach((v, i) =>
-    txt(v, x, start + i * fs * 1.16, fs, fg, p.align, p.font, "bold", max),
+    txt(v, x, start + i * fs * leading, fs, fg, p.align, p.font, weight, max),
   );
+  a.restore();
   subs.forEach((v, i) =>
     txt(
       v,
@@ -307,13 +320,7 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
       end + (subs.length - 0.5) * small * 1.45 > h - edge - 50)
   )
     issues.push("正文可能与页眉或页脚重叠");
-  p.extra.forEach((q, i) => {
-    let xx = q.x * 10.8,
-      yy = (q.y * h) / 100;
-    txt(q.text, xx, yy, q.size, q.color, "center", p.font, "bold", 1020);
-    let half = Math.min(510, a.measureText(q.text).width / 2);
-    check(xx - half, yy - q.size * 0.6, xx + half, yy + q.size * 0.6, i);
-  });
+  p.extra.forEach((q, i) => drawLayer(a, p, q, i, h, boxes, issues));
   return [...new Set(issues)];
 }
 function fit() {
@@ -331,6 +338,7 @@ function paint() {
   hit = [];
   let issues = draw(art, cur(), s.pos, s.ratio, 0, hit);
   fit();
+  outline();
   $("quality").textContent = issues.join(" · ") || "✓ 文字在画布内";
   draw($("thumb" + s.pos), cur(), s.pos, s.ratio, 154);
   save();
@@ -377,13 +385,20 @@ function props() {
     ' 页</small></div><div class="row"><button id="dup">复制页</button><button id="del">删除页</button></div><hr><select id="layer"><option value="-1">标题与副标题</option>' +
     p.extra
       .map(
-        (_, i) => '<option value="' + i + '">文字图层 ' + (i + 1) + "</option>",
+        (item, i) =>
+          '<option value="' +
+          i +
+          '">' +
+          layerName(item) +
+          " " +
+          (i + 1) +
+          "</option>",
       )
       .join("") +
     "</select>" +
     (q
-      ? '<label>文字内容</label><input id="text"><button class="wide" id="remove">删除此图层</button>'
-      : '<label>主标题</label><input id="title"><label>副标题</label><textarea id="sub" rows="2"></textarea>') +
+      ? '<label>文字内容</label><textarea id="text" rows="2"></textarea><button class="wide" id="remove">删除此图层</button>'
+      : '<label>主标题</label><textarea id="title" rows="2"></textarea><label>副标题</label><textarea id="sub" rows="2"></textarea>') +
     '<label>字体与颜色</label><div class="row"><select id="font"><option value="serif">宋体 · Serif</option><option value="sans-serif">黑体 · Sans</option><option value="monospace">等宽体</option></select><input type="color" id="color"></div>' +
     range("size", q ? "字号" : "标题大小 %", 24, 180, (q || p).size) +
     (q
@@ -410,9 +425,7 @@ function props() {
     '<button class="wide" id="reset">重置位置和缩放</button><small id="quality"></small>';
   $("layer").value = layer;
   $("layer").onchange = (e) => {
-    layer = +e.target.value;
-    props();
-    paint();
+    selectLayer(+e.target.value);
   };
   if (q) {
     bind("text", q, "text");
@@ -427,7 +440,8 @@ function props() {
           p.x = 0;
         });
   }
-  bind("font", p, "font");
+  bind("font", q || p, "font");
+  if (q && !q.font) $("font").value = p.font;
   bind("color", q || p, "color");
   if (!q && !p.color)
     $("color").value = [0, 2, 3, 5].includes(p.style) ? "#ffffff" : "#22231f";
@@ -444,11 +458,10 @@ function props() {
       y: 46,
       color: "#ffffff",
     });
-    layer = p.extra.length - 1;
-    props();
-    paint();
+    selectLayer(p.extra.length - 1);
     $("text").select();
   };
+  advanced(p, q);
   $("dup").onclick = () => change(() => s.pages.splice(++s.pos, 0, copy(p)));
   $("del").disabled = s.pages.length === 1;
   $("del").onclick = () =>
@@ -458,8 +471,15 @@ function props() {
     });
   icons();
 }
-const tabs = ["模板", "图片", "品牌", "页面", "工程"],
-  syms = ["layout-template", "image", "palette", "layers", "folder-open"];
+const tabs = ["模板", "图片", "品牌", "页面", "工程", "创作"],
+  syms = [
+    "layout-template",
+    "image",
+    "palette",
+    "layers",
+    "folder-open",
+    "sparkles",
+  ];
 function tools() {
   let el = $("tools"),
     nav = document.querySelector("nav");
@@ -481,9 +501,15 @@ function tools() {
         tools();
       }),
   );
-  if (tab === 0) {
+  if (tab === 5) {
+    studio(el);
+  } else if (tab === 0) {
     el.innerHTML =
-      '<h3>精选模板</h3><p>点击套用版式，保留当前文案</p><div class="grid"></div><button class="wide" id="all">将当前版式应用到全部</button>';
+      '<button id="launch" class="wide on">✦　AI 生图 · 智能复刻</button><h3>精选模板</h3><p>点击套用版式，保留当前文案</p><div class="grid"></div><button class="wide" id="all">将当前版式应用到全部</button>';
+    $("launch").onclick = () => {
+      tab = 5;
+      tools();
+    };
     styles.forEach((v, i) => {
       let box = document.createElement("div");
       box.innerHTML =
@@ -529,6 +555,10 @@ function tools() {
             "color",
             "size",
             "shade",
+            "spacing",
+            "leading",
+            "weight",
+            "shadow",
             "x",
             "y",
           ])
@@ -660,8 +690,25 @@ function validate(o) {
         typeof p[k] !== typeof page("", "", 0)[k]
       )
         throw Error();
+    for (let q of [p, ...p.extra])
+      for (let k of [
+        "leading",
+        "spacing",
+        "weight",
+        "shadow",
+        "rotation",
+        "alpha",
+        "aspect",
+      ])
+        if (q[k] != null && !Number.isFinite(q[k])) throw Error();
     for (let q of p.extra)
       if (
+        q.size <= 0 ||
+        q.size > 1600 ||
+        (q.aspect != null && q.aspect <= 0) ||
+        (q.kind === "image" &&
+          (typeof q.src !== "string" ||
+            !/^data:image\/(png|jpeg);base64,/.test(q.src))) ||
         ![q.size, q.x, q.y].every(Number.isFinite) ||
         typeof q.text !== "string" ||
         typeof q.color !== "string"
@@ -761,9 +808,37 @@ art.onpointerdown = (e) => {
     y = ((e.clientY - r.top) / r.width) * 1080,
     b = [...hit]
       .reverse()
-      .find((t) => x >= t.l && x <= t.b && y >= t.u && y <= t.v);
+      .find((t) =>
+        t.contains
+          ? t.contains(x, y)
+          : x >= t.l && x <= t.b && y >= t.u && y <= t.v,
+      );
+  let active = hit.find((t) => t.id === layer),
+    handle = active?.handles?.find(
+      (v) => Math.hypot(x - v.x, y - v.y) < (12 * 1080) / r.width,
+    );
+  if (handle) {
+    drag = {
+      mode: handle.mode,
+      r,
+      b: active,
+      q: cur().extra[layer],
+      x: e.clientX,
+      y: e.clientY,
+      initial: cur().extra[layer].size,
+      radius: Math.max(1, Math.hypot(x - active.x, y - active.y)),
+    };
+    art.setPointerCapture(e.pointerId);
+    return;
+  }
   layer = b?.id ?? -1;
+  if (tab === 5) tools();
   let q = cur().extra[layer] || cur();
+  if (q.locked) {
+    props();
+    paint();
+    return;
+  }
   drag = {
     r,
     q,
@@ -785,11 +860,15 @@ art.onpointermove = (e) => {
     snap();
     drag.moved = true;
   }
+  if (drag.mode) return handleDrag(e, drag);
   let dx = ((e.clientX - x) / r.width) * 100,
     dy = ((e.clientY - y) / r.height) * 100;
   if (b) {
     q.x = a + dx;
     q.y = d + dy;
+    if (layer >= 0 && !e.altKey) {
+      for (let k of ["x", "y"]) if (Math.abs(q[k] - 50) < 1.2) q[k] = 50;
+    }
   } else {
     q.px = clamp(a + dx * 3, -100, 100);
     q.py = clamp(d + dy * 3, -100, 100);
@@ -797,7 +876,7 @@ art.onpointermove = (e) => {
   paint();
 };
 art.onpointerup = art.onpointercancel = () => (drag = null);
-art.ondblclick = () => $(layer < 0 ? "title" : "text").select();
+art.ondblclick = () => $(layer < 0 ? "title" : "text")?.select();
 dlg.addEventListener("close", () => {
   if ($("key")) $("key").value = "";
 });
@@ -953,7 +1032,13 @@ $("export").onclick = () => {
 async function preload(o) {
   await Promise.all(
     [
-      ...new Set([...photos, ...o.pages.map((p) => photos[p.img] || p.img)]),
+      ...new Set([
+        ...photos,
+        ...o.pages.flatMap((p) =>
+          p.extra.filter((q) => q.kind === "image").map((q) => q.src),
+        ),
+        ...o.pages.map((p) => photos[p.img] || p.img),
+      ]),
     ].map((v) => load(v).decode()),
   );
 }
