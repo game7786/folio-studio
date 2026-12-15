@@ -9,7 +9,7 @@ const photos = [
 const $ = (id) => document.getElementById(id),
   dlg = document.querySelector("dialog"),
   art = $("art"),
-  icons = () => lucide.createIcons(),
+  icons = () => window.lucide?.createIcons(),
   I = (n) => '<u data-lucide="' + n + '"></u>';
 document
   .querySelectorAll("[data-i]")
@@ -82,7 +82,13 @@ let tab = 0,
 const cur = () => s.pages[s.pos],
   copy = structuredClone,
   snap = () => {
-    undo.push(copy(s));
+    undo.push({
+      ...s,
+      pages: s.pages.map((p) => ({
+        ...p,
+        extra: p.extra.map((q) => ({ ...q })),
+      })),
+    });
     if (undo.length > 40) undo.shift();
     redo = [];
   };
@@ -92,14 +98,68 @@ function toast(msg) {
   clearTimeout(timer);
   timer = setTimeout(() => ($("toast").style.display = "none"), 2600);
 }
+let pendingSave,
+  dirty = false,
+  ready = false;
 function save() {
-  if (!db) return;
-  let r = db
-    .transaction("data", "readwrite")
-    .objectStore("data")
-    .put(s, "current");
-  r.onsuccess = () => ($("status").textContent = "✓ 已保存至本机");
-  r.onerror = () => ($("status").textContent = "保存失败，请下载工程");
+  if (!db || !ready) return;
+  dirty = true;
+  clearTimeout(pendingSave);
+  $("status").textContent = "正在保存…";
+  pendingSave = setTimeout(flushSave, 240);
+}
+function flushSave() {
+  if (!db || !dirty) return;
+  dirty = false;
+  const fail = () => {
+    $("status").textContent = "保存失败，请下载工程";
+  };
+  try {
+    const tx = db.transaction("data", "readwrite");
+    tx.oncomplete = () => {
+      if (!dirty) $("status").textContent = "✓ 已保存至本机";
+    };
+    tx.onabort = fail;
+    tx.objectStore("data").put(s, "current");
+  } catch {
+    fail();
+  }
+}
+addEventListener("pagehide", flushSave);
+addEventListener("beforeunload", flushSave);
+document.addEventListener("visibilitychange", () => {
+  if (document.hidden) flushSave();
+});
+const offline = location.protocol === "file:",
+  originalJobs = new Map();
+async function original(i) {
+  if (!Number.isInteger(i)) return;
+  if (!originalJobs.has(i)) {
+    const task = (async () => {
+      if (offline) await vendor("local-images.js");
+      let im = new Image();
+      im.src = offline ? window.localImages[i] : photos[i];
+      await im.decode();
+      cache.set(photos[i], im);
+    })();
+    originalJobs.set(i, task);
+    task.catch(() => originalJobs.delete(i));
+  }
+  return originalJobs.get(i);
+}
+let showing = -1;
+function sharpen() {
+  let id = cur().img;
+  if (!Number.isInteger(id) || cur().plain || showing === id) return;
+  showing = id;
+  original(id)
+    .then(() => {
+      if (id === cur().img && !drag) paint(false);
+    })
+    .catch(() => {
+      showing = -1;
+      toast("原图加载失败，暂用预览图");
+    });
 }
 function load(src) {
   if (!cache.has(src)) {
@@ -120,8 +180,11 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
     m = t === 2 ? 48 : t === 4 ? 85 : t === 6 ? 42 : 0,
     top = [1, 7].includes(t) ? h * 0.37 : t === 4 ? h * 0.12 : m,
     bottom = t === 6 ? h * 0.68 : t === 4 ? h * 0.69 : h - m;
-  c.width = width || W;
-  c.height = Math.round((c.width * H) / W);
+  let cw = width || W,
+    ch = Math.round((cw * H) / W);
+  if (c.width !== cw) c.width = cw;
+  if (c.height !== ch) c.height = ch;
+  c.getContext("2d").setTransform(1, 0, 0, 1, 0, 0);
   let a = c.getContext("2d"),
     issues = [];
   a.scale(c.width / w, c.width / w);
@@ -153,7 +216,7 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
     dx,
     dy,
   );
-  if (im.width < ((dx * W) / 1080) * 0.72)
+  if ((Number.isInteger(p.img) ? 1400 : im.width) < ((dx * W) / 1080) * 0.72)
     issues.push("原图放大较多，建议换高清图");
   let g = a.createLinearGradient(0, top, 0, bottom);
   g.addColorStop(0, "rgba(4,14,29," + (dark ? 0.24 : 0.04) + ")");
@@ -342,14 +405,33 @@ function fit() {
   art.style.height = h * v + "px";
   $("zoom").textContent = Math.round(v * 100) + "%";
 }
-function paint() {
+let frame;
+function scheduleDrag() {
+  if (!frame)
+    frame = requestAnimationFrame(() => {
+      frame = null;
+      if (drag) paint(false);
+    });
+}
+function paint(persist = true) {
   hit = [];
-  let issues = draw(art, cur(), s.pos, s.ratio, 0, hit);
-  fit();
+  if (!drag) fit();
+  const w = Math.min(
+    sizes[s.ratio][0],
+    Math.max(
+      320,
+      Math.round(
+        parseFloat(art.style.width || 640) *
+          (drag ? 1 : Math.min(2, devicePixelRatio || 1)),
+      ),
+    ),
+  );
+  let issues = draw(art, cur(), s.pos, s.ratio, w, hit);
   outline();
   $("quality").textContent = issues.join(" · ") || "✓ 文字在画布内";
-  draw($("thumb" + s.pos), cur(), s.pos, s.ratio, 154);
-  save();
+  if (!drag) draw($("thumb" + s.pos), cur(), s.pos, s.ratio, 154);
+  if (persist) save();
+  if (!drag) sharpen();
   $("undo").disabled = !undo.length;
   $("redo").disabled = !redo.length;
 }
@@ -368,7 +450,10 @@ function bind(id, obj, key, num = false, cb = paint) {
     if ($(id + "Val")) $(id + "Val").textContent = e.value;
     cb();
   };
-  e.onchange = () => (e.fresh = true);
+  e.onchange = () => {
+    e.fresh = true;
+    flushSave();
+  };
 }
 const range = (id, title, min, max, val) =>
   "<label>" +
@@ -596,7 +681,7 @@ function tools() {
     photos.forEach((src, i) => {
       let b = document.createElement("button");
       b.className = "tile";
-      b.innerHTML = '<img src="' + src + '">';
+      b.innerHTML = '<img src="' + (window.previews?.[i] || src) + '">';
       b.onclick = () =>
         change(() => Object.assign(cur(), { img: i, plain: null }));
       el.lastChild.append(b);
@@ -766,11 +851,22 @@ function render() {
   props();
   tools();
   paint();
+  flushSave();
   $("thumb" + s.pos).scrollIntoView({ block: "nearest", inline: "nearest" });
 }
 function go(i) {
+  if (i === s.pos) return;
+  $("thumb" + s.pos).parentNode.classList.remove("selected");
   s.pos = i;
-  render();
+  layer = -1;
+  $("thumb" + i).parentNode.classList.add("selected");
+  props();
+  if (tab === 0) {
+    document
+      .querySelectorAll("#tools .tile")
+      .forEach((b, j) => b.classList.toggle("selected", j === cur().style));
+  } else if (tab !== 1) tools();
+  paint();
 }
 function change(f) {
   snap();
@@ -816,17 +912,19 @@ $("add").onclick = () =>
   );
 $("minus").onclick = () => {
   z = Math.max(0.4, z - 0.2);
-  fit();
+  if (ready) paint(false);
 };
 $("plus").onclick = () => {
   z = Math.min(4, z + 0.2);
-  fit();
+  if (ready) paint(false);
 };
 $("fit").onclick = () => {
   z = 1;
-  fit();
+  if (ready) paint(false);
 };
-onresize = fit;
+onresize = () => {
+  if (ready) paint(false);
+};
 let drag;
 art.onpointerdown = (e) => {
   let r = art.getBoundingClientRect(),
@@ -862,7 +960,7 @@ art.onpointerdown = (e) => {
   let q = cur().extra[layer] || cur();
   if (q.locked) {
     props();
-    paint();
+    paint(false);
     return;
   }
   drag = {
@@ -876,7 +974,7 @@ art.onpointerdown = (e) => {
   };
   art.setPointerCapture(e.pointerId);
   props();
-  paint();
+  paint(false);
 };
 art.onpointermove = (e) => {
   if (!drag) return;
@@ -899,9 +997,20 @@ art.onpointermove = (e) => {
     q.px = clamp(a + dx * 3, -100, 100);
     q.py = clamp(d + dy * 3, -100, 100);
   }
-  paint();
+  scheduleDrag();
 };
-art.onpointerup = art.onpointercancel = () => (drag = null);
+art.onpointerup =
+  art.onpointercancel =
+  art.onlostpointercapture =
+    () => {
+      if (!drag) return;
+      const moved = drag.moved;
+      drag = null;
+      cancelAnimationFrame(frame);
+      frame = null;
+      paint(moved === true);
+      flushSave();
+    };
 art.ondblclick = () => $(layer < 0 ? "title" : "text")?.select();
 dlg.addEventListener("close", () => {
   if ($("key")) $("key").value = "";
@@ -1029,13 +1138,28 @@ $("export").onclick = () => {
     let format = $("scope").selectedIndex;
     $("scope").disabled = true;
     let items = scan(),
-      zip = new JSZip(),
+      zip,
       c = document.createElement("canvas"),
       n = 0;
     $("ok").disabled = true;
     $("close").disabled = true;
     dlg.oncancel = (e) => e.preventDefault();
     try {
+      $("msg").textContent = "正在准备高清图片…";
+      try {
+        await Promise.all(
+          [...new Set(items.filter(([p]) => !p.plain).map(([p]) => p.img))].map(
+            original,
+          ),
+        );
+      } catch {
+        $("msg").textContent = "原图加载失败，请检查网络或完整解压文件后重试";
+        return;
+      }
+      if (format === 1 || format === 2) {
+        await vendor("jszip.min.js");
+        zip = new JSZip();
+      }
       if (format >= 3) {
         await exportDesign(format);
         dlg.close();
@@ -1067,22 +1191,48 @@ async function preload(o) {
   await Promise.all(
     [
       ...new Set([
-        ...photos,
         ...o.pages.flatMap((p) =>
           p.extra.filter((q) => q.kind === "image").map((q) => q.src),
         ),
-        ...o.pages.map((p) => photos[p.img] || p.img),
+        ...o.pages.filter((p) => !Number.isInteger(p.img)).map((p) => p.img),
       ]),
     ].map((v) => load(v).decode()),
   );
 }
 async function start() {
+  await Promise.all(
+    photos.map(async (src, i) => {
+      let im = new Image();
+      im.src = window.previews?.[i] || src;
+      try {
+        await im.decode();
+      } catch {
+        im.src = src;
+        await im.decode();
+      }
+      cache.set(src, im);
+    }),
+  );
   try {
     let req = indexedDB.open("folio-studio", 1);
     req.onupgradeneeded = () => req.result.createObjectStore("data");
     let old = await new Promise((resolve, reject) => {
-      req.onerror = reject;
+      let timedOut = false;
+      const deadline = setTimeout(() => {
+        timedOut = true;
+        reject(Error("数据库响应超时"));
+      }, 5000);
+      req.onblocked = req.onerror = () => {
+        clearTimeout(deadline);
+        timedOut = true;
+        reject(Error("数据库不可用"));
+      };
       req.onsuccess = () => {
+        if (timedOut) {
+          req.result.close();
+          return;
+        }
+        clearTimeout(deadline);
         db = req.result;
         let q = db.transaction("data").objectStore("data").get("current");
         q.onsuccess = () => resolve(q.result);
@@ -1098,7 +1248,11 @@ async function start() {
     db = null;
     $("status").textContent = "请手动备份";
   }
-  await preload(s);
+  $("starting")?.remove();
   render();
+  ready = true;
 }
-start();
+start().catch((e) => {
+  console.error(e);
+  toast("加载失败，请确认所有文件已解压");
+});

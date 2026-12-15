@@ -310,7 +310,9 @@ function ocrDialog() {
       $("scanImg").hidden = false;
       await vendor("tesseract.min.js");
       if (cancel) return;
-      const url = (x) => new URL(x, document.baseURI).href;
+      const url = offline
+        ? await offlineOCR()
+        : (x) => new URL(x, document.baseURI).href;
       worker = await Tesseract.createWorker(lang.value, 1, {
         workerPath: url("worker.min.js"),
         corePath: url("tesseract-core-lstm.wasm.js"),
@@ -668,13 +670,11 @@ function gallery() {
   );
   $("ok").onclick = () => dlg.close();
   for (let [name, ...data] of sets) {
-    const pages = data
-      .slice(0, 3)
-      .map((t, i) => ({
-        ...page(t, name + "　/　0" + (i + 1), data[3][i], data[4][i]),
-        accent: data[5],
-        size: t.length >= 6 ? 74 : 94,
-      }));
+    const pages = data.slice(0, 3).map((t, i) => ({
+      ...page(t, name + "　/　0" + (i + 1), data[3][i], data[4][i]),
+      accent: data[5],
+      size: t.length >= 6 ? 74 : 94,
+    }));
     let block = document.createElement("div");
     block.innerHTML =
       '<div class="row"><h4>' +
@@ -710,4 +710,31 @@ function gallery() {
         $("msg").textContent = "模板无效或图片无法读取。";
     }
   };
+}
+
+let localWorkerPaths;
+async function offlineOCR() {
+  if (localWorkerPaths) return localWorkerPaths;
+  await vendor("local-ocr.js");
+  const bytes = (name) =>
+    Uint8Array.from(atob(window.localOCR[name]), (v) => v.charCodeAt(0));
+  const blob = (...parts) =>
+    URL.createObjectURL(new Blob(parts, { type: "text/javascript" }));
+  const langs = {};
+  for (let key of ["eng.traineddata.gz", "chi_sim.traineddata.gz"])
+    langs[key] = URL.createObjectURL(new Blob([bytes(key)]));
+  const worker = blob(
+    "const files=" +
+      JSON.stringify(langs) +
+      ';const originalFetch=self.fetch.bind(self);self.fetch=(url,...args)=>originalFetch(files[String(url).split("/").pop()]||url,...args);\n',
+    bytes("worker.min.js"),
+  );
+  const core = blob(bytes("tesseract-core-lstm.wasm.js")) + "#core.js";
+  localWorkerPaths = (name) =>
+    name === "worker.min.js"
+      ? worker
+      : name === "."
+        ? new URL(".", document.baseURI).href
+        : core;
+  return localWorkerPaths;
 }

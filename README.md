@@ -4,6 +4,12 @@
 
 ![编辑器预览](preview.jpg)
 
+## v0.3.1 快速打开
+
+电脑端下载最新版 ZIP，**完整解压**后用近期版本的 Chrome 或 Edge 打开 index.html。请保留同目录中的脚本，尤其是 local-images.js 和 local-ocr.js。浏览器限制本地文件时，可按下文的静态服务器方式启动。AI 服务可能拒绝本地文件来源，需使用受信任的 HTTP 或 HTTPS 站点。
+
+编辑器优先显示轻量预览，再加载当前照片原图。正常导出使用原图。拖动按帧绘制，结束时保存。离线包包含图片和 OCR 的本地副本，网页首次加载不下载这些副本。浏览器存储按来源隔离，更换域名、版本目录或设备前，请先在「工程」下载 JSON 备份。
+
 ## v0.3.0 工具箱
 
 点击顶部「工具箱」，或点模板面板的「整套图文 · 抠图 · OCR」。本版仍可打开 v0.1 和 v0.2 工程。升级前建议备份 JSON。
@@ -47,7 +53,7 @@ OCR 首次使用时从当前站点按需加载 Tesseract.js、Worker、WASM 和�
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-访问 http://127.0.0.1:8000/ 。请通过 HTTP 访问，直接双击 HTML 可能导致浏览器禁止导出图片。支持静态托管，无需 npm、数据库或后台。部署 GitHub Pages 时，在 Settings → Pages 中选择 Deploy from a branch，选择 main 和 / (root)，保存即可。
+访问 http://127.0.0.1:8000/ 。若本地直接打开受限，请通过 HTTP 访问。支持静态托管，无需 npm、数据库或后台。部署 GitHub Pages 时，在 Settings → Pages 中选择 Deploy from a branch，选择 main 和 / (root)，保存即可。
 
 ## 从一行文字到一套图
 

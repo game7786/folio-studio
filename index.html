@@ -27,7 +27,10 @@
         ><button id="plus">＋</button
         ><button id="fit" data-i="maximize" title="适应窗口"></button>
       </div>
-      <div id="stage"><canvas id="art"></canvas></div>
+      <div id="stage">
+        <div id="starting">正在打开工作台…</div>
+        <canvas id="art"></canvas>
+      </div>
       <footer>
         <div id="pages"></div>
         <button id="add" title="添加页面">＋</button>
@@ -37,8 +40,16 @@
   </main>
   <dialog></dialog>
   <div id="toast"></div>
+  <script>
+    setTimeout(() => {
+      let el = document.getElementById("starting");
+      if (el)
+        el.innerHTML =
+          '加载时间较长，请确认完整解压文件后重试。 <button onclick="location.reload()">重新加载</button>';
+    }, 12000);
+  </script>
   <script src="lucide.min.js"></script>
-  <script src="jszip.min.js"></script>
+  <script src="previews.js"></script>
   <script src="studio.js"></script>
   <script src="workbench.js"></script>
   <script src="formats.js"></script>

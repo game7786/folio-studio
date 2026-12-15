@@ -539,3 +539,11 @@ dialog [hidden] {
   font-size: 12px;
   color: var(--r);
 }
+#starting + canvas {
+  display: none;
+}
+#starting {
+  padding: 20px;
+  text-align: center;
+  color: #62646c;
+}

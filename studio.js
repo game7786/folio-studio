@@ -79,6 +79,7 @@ function selectLayer(n) {
   layer = n;
   props();
   paint();
+  flushSave();
   if (tab === 5) tools();
 }
 function insertLayer(opts) {
@@ -525,5 +526,5 @@ function handleDrag(e, drag) {
   }
   $(mode).value = q[mode];
   $(mode + "Val").textContent = q[mode];
-  paint();
+  scheduleDrag();
 }
