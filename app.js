@@ -5,6 +5,7 @@ const photos = [
   "1490806843957-31f4c9a91c65.jpg",
   "1493976040374-85c8e12f0c0e.jpg",
   "1513407030348-c983a97b98d8.jpg",
+  "night.jpg",
 ];
 const $ = (id) => document.getElementById(id),
   dlg = document.querySelector("dialog"),
@@ -136,7 +137,7 @@ async function original(i) {
   if (!Number.isInteger(i)) return;
   if (!originalJobs.has(i)) {
     const task = (async () => {
-      if (offline) await vendor("local-images.js");
+      if (offline) await vendor("local-images.js?v=032");
       let im = new Image();
       im.src = offline ? window.localImages[i] : photos[i];
       await im.decode();
@@ -262,31 +263,33 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
     by = compact ? 53 : t === 2 ? 121 : 82;
   if (t === 2 && compact) by = 85;
   if (compact && [1, 7, 4, 6].includes(t)) by = 32;
-  a.fillStyle = t === 7 ? "#fff" : p.accent || s.accent;
-  a.beginPath();
-  a.arc(edge + 14, by, 14, 0, 7);
-  a.fill();
-  txt(
-    s.brand,
-    edge + 46,
-    by,
-    compact ? 22 : 29,
-    fg,
-    "left",
-    "sans-serif",
-    "bold",
-    660,
-  );
-  txt(
-    String(index + 1).padStart(2, "0") +
-      "   /   " +
-      String(s.pages.length).padStart(2, "0"),
-    1080 - edge,
-    by,
-    26,
-    fg,
-    "right",
-  );
+  if (!p.minimal) {
+    a.fillStyle = t === 7 ? "#fff" : p.accent || s.accent;
+    a.beginPath();
+    a.arc(edge + 14, by, 14, 0, 7);
+    a.fill();
+    txt(
+      s.brand,
+      edge + 46,
+      by,
+      compact ? 22 : 29,
+      fg,
+      "left",
+      "sans-serif",
+      "bold",
+      660,
+    );
+    txt(
+      String(index + 1).padStart(2, "0") +
+        "   /   " +
+        String(s.pages.length).padStart(2, "0"),
+      1080 - edge,
+      by,
+      26,
+      fg,
+      "right",
+    );
+  }
   let y =
       ([1, 7].includes(t)
         ? 0.205
@@ -358,7 +361,7 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
       max,
     ),
   );
-  if (!compact && [0, 2, 3, 5].includes(t)) {
+  if (!p.minimal && !compact && [0, 2, 3, 5].includes(t)) {
     let yy = h - edge - 10;
     rect(edge, yy - 40, max, 1.5, "#ffffff99");
     txt("F I E L D    N O T E S", edge, yy, 21, fg);
@@ -607,7 +610,8 @@ function tools() {
     studio(el);
   } else if (tab === 0) {
     el.innerHTML =
-      '<button id="launch" class="wide on">✦　AI 生图 · 智能复刻</button><button id="quick" class="wide">整套图文 · 抠图 · OCR</button><h3>精选模板</h3><p>点击套用版式，保留当前文案</p><div class="grid"></div><button class="wide" id="all">将当前版式应用到全部</button>';
+      '<button id="launch" class="wide on">自由图层 · 智能复刻</button><button id="quick" class="wide">工具箱 · 抠图 · OCR</button><h3>精选模板</h3><p>点击套用版式，保留当前文案</p><div class="grid"></div><button class="wide" id="all">将当前版式应用到全部</button>';
+    quickStart();
     $("quick").onclick = openBench;
     $("launch").onclick = () => {
       tab = 5;

@@ -173,7 +173,7 @@ async function raster(file, transparent = false) {
 function studio(el) {
   el.innerHTML =
     '<h3>创作工具</h3><button class="wide red" id="generate">✦ AI 生图</button><button class="wide" id="match">智能复刻版式</button><hr><h4>添加自由图层</h4><div class="row"><button id="type">文字</button><button id="photo">图片</button></div><div class="row"><button id="box">矩形</button><button id="oval">椭圆</button></div><input id="asset" type="file" accept="image/*" hidden><hr><h4>图层顺序</h4><p>上方图层优先显示。拖动时自动吸附中心，按 Alt 关闭吸附。</p><div id="stack"></div><button id="base" class="wide">标题与背景</button>';
-  $("generate").onclick = imageDialog;
+  $("generate").onclick = () => createDialog("picture");
   $("match").onclick = referenceDialog;
   $("type").onclick = () => {
     $("newtext").click();

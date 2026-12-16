@@ -7,7 +7,7 @@ function workbench(el) {
   el.innerHTML =
     '<h3>创作工具箱</h3><p>批量制作</p><button class="wide red" id="series">✦ 一句话生成整套图文</button><button class="wide" id="products">商品海报 · 批量套版</button><hr><p>图片处理 · 本机运行</p><button class="wide" id="ocr">识别图片文字 OCR</button><button class="wide" id="cut">抠图与自动拆层</button><hr><h4>模板与素材库</h4><button class="wide" id="gallery">模板广场 · 分享与导入</button><div class="row"><button id="collect">收藏本页</button><button id="uploadLib">存入图片</button></div><input hidden id="assets" type="file" multiple accept="image/*"><div id="library"></div><button class="wide" id="backStudio">返回图层工具</button>';
   $("gallery").onclick = gallery;
-  $("series").onclick = seriesDialog;
+  $("series").onclick = () => createDialog("series");
   $("products").onclick = productDialog;
   $("ocr").onclick = ocrDialog;
   $("cut").onclick = cutDialog;
