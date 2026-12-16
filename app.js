@@ -332,7 +332,7 @@ function draw(c, p, index, r = s.ratio, width = 0, boxes = []) {
     subs = lines(p.sub, small, "sans-serif", "400", max),
     start = y - ((rows.length - 1) * fs * leading) / 2,
     end = start + (rows.length - 1) * fs * leading + fs * 0.76 + small * 0.6;
-  if ([0, 2, 5].includes(t) && !compact) {
+  if (p.title && [0, 2, 5].includes(t) && !compact) {
     let yy = start - fs * 0.85;
     rect(
       x - (p.align === "left" ? 0 : p.align === "center" ? 47 : 94),
@@ -792,7 +792,7 @@ function validate(o) {
       !(
         (Number.isInteger(p.img) && photos[p.img]) ||
         (typeof p.img === "string" &&
-          p.img.startsWith("data:image/jpeg;base64,"))
+          /^data:image\/(png|jpeg);base64,/.test(p.img))
       ) ||
       !Number.isInteger(p.style) ||
       !styles[p.style] ||
