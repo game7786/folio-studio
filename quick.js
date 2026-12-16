@@ -132,6 +132,16 @@ function makeDraft(input, i = 0) {
 }
 function createDialog(mode, initial = lastBrief) {
   const isPic = mode === "picture";
+  if (aiSettings.enabled(isPic ? "image" : "chat")) {
+    if (isPic) {
+      imageDialog();
+      $("prompt").value = initial;
+    } else {
+      seriesDialog();
+      $("brief").value = initial;
+    }
+    return;
+  }
   modal(
     isPic ? "从一句话到海报" : "整套图文",
     '<textarea id="topicDraft" rows="3" maxlength="400" placeholder="描述你想做的内容，例如：挑灯夜战"></textarea><label>创作方式</label><select id="method"><option value="cloud">Puter 在线 AI · 免 API Key</option><option value="local">本机套版 · 无需账号</option><option value="custom">高级 · 自带 API Key</option></select><p id="explain"></p><div id="proof"></div><button class="wide" id="tryLocal">直接用本机素材做一张</button>',

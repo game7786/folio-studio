@@ -364,6 +364,12 @@ function imageDialog() {
     "生成 1 张图片",
   );
   $("imageSize").selectedIndex = [0, 1, 0, 2][s.ratio];
+  const readKey = aiSettings.bindForm(
+    "image",
+    "endpoint",
+    "imageModel",
+    "imageKey",
+  );
   const key = $("imageKey"),
     btn = $("ok"),
     controller = new AbortController();
@@ -390,10 +396,10 @@ function imageDialog() {
         url.password ||
         !prompt ||
         !model ||
-        !key.value.trim()
+        !readKey()
       )
         throw Error("form");
-      let token = key.value.trim();
+      let token = readKey();
       key.value = "";
       btn.disabled = true;
       $("msg").textContent = "正在生成，请稍候…";

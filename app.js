@@ -1037,6 +1037,7 @@ $("batch").onclick = () => {
     '<label>每行一页，标题与副标题用 | 分隔</label><textarea id="rows" rows="6" placeholder="清晨漫步 | 沿着河畔走向老城&#10;午后小憩 | 找一家街角咖啡馆"></textarea><select id="mode"><option>轮换照片与模板</option><option>复用当前页设计</option></select><details><summary style="margin:16px 0;cursor:pointer">可选 · AI 起草文案</summary><p>仅使用你信任且允许浏览器跨域的 OpenAI 兼容接口。主题和临时密钥将发送给下方地址，可能产生费用。密钥不会保存。</p><input id="url" placeholder="https://…/v1/chat/completions"><input id="model" placeholder="模型名称"><input id="key" type="password" autocomplete="off" placeholder="临时 API Key"><input id="topic" placeholder="主题和内容要求"><button class="wide" id="ai">生成草稿</button></details>',
     "追加到当前工程",
   );
+  const readKey = aiSettings.bindForm("chat", "url", "model", "key");
   $("ai").onclick = async (e) => {
     let btn = e.currentTarget;
     btn.disabled = true;
@@ -1044,7 +1045,8 @@ $("batch").onclick = () => {
       let url = new URL($("url").value);
       if (url.protocol !== "https:" || !$("topic").value || !$("model").value)
         throw Error();
-      let key = $("key").value;
+      let key = readKey();
+      if (!key) throw Error();
       $("key").value = "";
       let res = await fetch(url, {
         method: "POST",

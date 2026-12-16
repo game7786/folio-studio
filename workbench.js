@@ -44,6 +44,12 @@ function seriesDialog() {
     "生成并预览",
   );
   $("count").value = "5";
+  const readKey = aiSettings.bindForm(
+    "chat",
+    "chatUrl",
+    "chatModel",
+    "chatKey",
+  );
   const key = $("chatKey"),
     ok = $("ok"),
     ctrl = new AbortController();
@@ -61,7 +67,7 @@ function seriesDialog() {
         url = new URL($("chatUrl").value),
         model = $("chatModel").value.trim(),
         brief = $("brief").value.trim(),
-        token = key.value.trim(),
+        token = readKey(),
         same = $("seriesStyle").selectedIndex;
       if (
         !model ||
