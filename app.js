@@ -1069,12 +1069,15 @@ $("batch").onclick = () => {
           ],
         }),
       });
+      await checkService(res);
       if (btn.isConnected)
         $("rows").value = (await res.json()).choices[0].message.content;
-    } catch {
+    } catch (e) {
       if (btn.isConnected)
-        $("msg").textContent =
-          "生成失败，请检查 HTTPS 接口、模型、密钥和跨域支持";
+        $("msg").textContent = serviceMessage(
+          e,
+          "生成失败，请检查 HTTPS 接口、模型、密钥和跨域支持",
+        );
     } finally {
       btn.disabled = false;
     }

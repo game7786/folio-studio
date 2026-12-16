@@ -106,7 +106,7 @@ function seriesDialog() {
           ],
         }),
       });
-      if (!res.ok) throw Error(String(res.status));
+      await checkService(res);
       let raw = (await res.json()).choices[0].message.content,
         list = JSON.parse(
           raw.slice(raw.indexOf("["), raw.lastIndexOf("]") + 1),
@@ -138,10 +138,10 @@ function seriesDialog() {
       ok.onclick = () => appendPages(drafts);
     } catch (e) {
       if (ok.isConnected)
-        $("msg").textContent =
-          "生成失败 " +
-          (/^\d{3}$/.test(e.message) ? e.message : "") +
-          "，请检查接口、跨域、模型和返回页数。";
+        $("msg").textContent = serviceMessage(
+          e,
+          "未能解析图文结果，请检查返回格式和页数。",
+        );
     } finally {
       ok.disabled = false;
     }

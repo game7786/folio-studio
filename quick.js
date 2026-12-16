@@ -4,7 +4,7 @@ function quickStart() {
   const host = $("tools");
   host.insertAdjacentHTML(
     "afterbegin",
-    '<div class="composer"><h3>今天想做什么？</h3><textarea id="idea" rows="3" maxlength="240" placeholder="输入主题，例如：挑灯夜战，给备考的自己打气"></textarea><div class="examples"><button>挑灯夜战</button><button>周末徒步</button><button>京都</button></div><button id="instant" class="wide red">一键做海报</button><small>本地套版 · 不用登录或密钥</small><div class="row"><button id="onlinePic">AI 生图</button><button id="onlineSet">整套图文</button></div></div>',
+    '<div class="composer"><h3>今天想做什么？</h3><textarea id="idea" rows="3" maxlength="240" placeholder="输入主题，例如：挑灯夜战，给备考的自己打气"></textarea><div class="examples"><button>挑灯夜战</button><button>周末徒步</button><button>京都</button></div><button id="instant" class="wide red">本地套版做海报</button><small>不调用 AI · 需要生成新图请点下方 AI 生图</small><div class="row"><button id="onlinePic">AI 生图</button><button id="onlineSet">整套图文</button></div></div>',
   );
   const idea = $("idea");
   idea.value = lastBrief;

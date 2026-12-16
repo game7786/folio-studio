@@ -78,6 +78,13 @@ const aiSettings = (() => {
       const prefix = url.href
         .replace(/\/+$/, "")
         .replace(/\/(chat\/completions|images\/generations|models)$/, "");
+      if (
+        /^(key_|proj_|org-)/.test(token.value.trim()) ||
+        /…|\.{3}|\*{3}/.test(token.value)
+      )
+        throw Error(
+          "请输入创建时保存的完整 Secret key。Tracking ID 和带省略号的掩码不能用于调用。",
+        );
       if (!token.value.trim() || /\s/.test(token.value.trim()))
         throw Error("请填写有效的 API Key");
       if (!chat.value.trim() && !image.value.trim())
@@ -114,16 +121,7 @@ const aiSettings = (() => {
           headers: { Authorization: "Bearer " + cfg.key },
           signal: AbortSignal.timeout(15000),
         });
-        if (!r.ok) {
-          msg.textContent =
-            {
-              401: "密钥无效或已过期",
-              403: "没有访问权限，请检查账号权限",
-              404: "接口未提供模型列表，请检查地址",
-              429: "请求过多或额度不足",
-            }[r.status] || "服务返回 HTTP " + r.status;
-          return;
-        }
+        await checkService(r);
         let { data } = await r.json();
         if (!Array.isArray(data)) throw Error();
         let missing = [cfg.chat, cfg.image].filter(
@@ -131,9 +129,12 @@ const aiSettings = (() => {
         );
         msg.textContent = missing.length
           ? "已连接，列表中未找到 " + missing.join("、") + "。请核对模型名。"
-          : "已连接，已找到所选模型。实际生成权限以服务商为准。";
-      } catch {
-        msg.textContent = "无法读取模型列表，请检查网络、跨域支持或接口地址。";
+          : "已连接，模型列表可访问。请点「本次使用」启用。尚未验证余额或生成权限。";
+      } catch (e) {
+        msg.textContent = serviceMessage(
+          e,
+          "无法读取模型列表，请检查网络、跨域支持或接口地址。",
+        );
       } finally {
         probe.disabled = false;
       }
@@ -189,3 +190,53 @@ const aiSettings = (() => {
   });
   return { enabled, bindForm };
 })();
+
+// Only display known diagnostic categories. Provider messages may echo credentials.
+class ServiceError extends Error {}
+async function checkService(res) {
+  if (res.ok) return;
+  const e = await res
+    .json()
+    .then((v) => v?.error || {})
+    .catch(() => ({}));
+  const code = [e.code, e.type, e.message].join(" ").toLowerCase();
+  const s = res.status;
+  let reason;
+  if (
+    /insufficient_quota|billing_hard_limit|billing_not_active|exceeded your current quota|credit balance|out of credits/.test(
+      code,
+    )
+  )
+    reason =
+      "API 额度不足或账单受限。请检查当前 API 项目的 Billing 余额及 Limits，ChatGPT 订阅不包含 API 额度。";
+  else if (s === 401)
+    reason =
+      "身份验证失败。请使用创建时保存的完整 Secret key，并检查是否已过期。";
+  else if (/organization.*verif|verify your organization/.test(code))
+    reason = "该模型需要组织验证，请在服务商的组织设置中核实。";
+  else if (/model_not_found/.test(code))
+    reason = "模型不存在或项目无权访问。请核对模型名及访问权限。";
+  else if (/content_policy|moderation_blocked/.test(code))
+    reason = "服务商未接受本次生成内容，请调整提示词。";
+  else if (s === 429)
+    reason = /rate_limit/.test(code)
+      ? "请求触发速率限制，请稍后重试。"
+      : "请求受限，请检查 API 额度及请求频率。";
+  else if (s === 403)
+    reason = "服务拒绝访问，请检查项目权限、模型权限及服务可用地区。";
+  else if (s === 404) reason = "未找到接口或模型，请核对基础地址和模型名。";
+  else if (s >= 500) reason = "服务商暂时不可用，请稍后重试。";
+  else reason = "服务商未接受请求，请核对模型支持的参数和接口类型。";
+  throw new ServiceError("HTTP " + s + " · " + reason);
+}
+function serviceMessage(err, fallback) {
+  if (err instanceof ServiceError) return err.message;
+  if (err.name === "TimeoutError")
+    return "请求超时。请先核对服务商的用量记录，再决定是否重试。";
+  if (
+    err instanceof TypeError &&
+    /fetch|network|load failed/i.test(err.message)
+  )
+    return "浏览器未收到服务响应，请检查网络、接口地址和跨域支持。";
+  return fallback;
+}

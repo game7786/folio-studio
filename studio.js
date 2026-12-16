@@ -421,7 +421,7 @@ function imageDialog() {
           n: 1,
         }),
       });
-      if (!res.ok) throw Error("HTTP " + res.status);
+      await checkService(res);
       const item = (await res.json()).data?.[0];
       let blob;
       if (item?.b64_json) {
@@ -466,11 +466,12 @@ function imageDialog() {
       };
     } catch (e) {
       if (btn.isConnected)
-        $("msg").textContent =
+        $("msg").textContent = serviceMessage(
+          e,
           e.message === "form"
             ? "请填写完整信息并使用 HTTPS 地址"
-            : (/^(HTTP \d+)$/.test(e.message) ? e.message + " · " : "") +
-              "生成失败，请检查接口、跨域、密钥或返回格式。重试前请查看服务商记录。";
+            : "未能读取生成的图片。请先核对服务商记录，再重试。",
+        );
     } finally {
       btn.disabled = false;
     }
